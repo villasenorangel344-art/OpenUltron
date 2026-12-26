@@ -37,6 +37,7 @@ const LANGS: Record<Settings['lang'], string> = {
   'en-GB': 'English (UK)',
   'en-US': 'English (US)',
   'hi-IN': 'Hindi',
+  'es-MX': 'Español (México)',
   'pt-BR': 'Português (Brasil)',
 };
 type LookId = Settings['orb'] | 'humanoid';
