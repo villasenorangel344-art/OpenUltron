@@ -31,22 +31,40 @@ jobs:
         with:
           targets: aarch64-linux-android
 
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
-
-      - name: Install platform 35, build-tools 35 and NDK 27
+      - name: Configure Android SDK (platform 35, build-tools 35, NDK 27)
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          NDK_PKG=$(sdkmanager --list | grep -oE 'ndk;27\.[0-9]+\.[0-9]+' | sort -V | tail -n 1)
-          if [ -z "$NDK_PKG" ]; then
-            echo "No se encontro ndk;27.x en sdkmanager"
+          SDK_ROOT="${ANDROID_SDK_ROOT:-${ANDROID_HOME:-/usr/local/lib/android/sdk}}"
+          SDKMANAGER=$(ls "$SDK_ROOT"/cmdline-tools/*/bin/sdkmanager 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -z "$SDKMANAGER" ]; then
+            echo "No se encontro sdkmanager en $SDK_ROOT"
             exit 1
           fi
-          echo "Instalando $NDK_PKG"
-          sdkmanager "platforms;android-35" "build-tools;35.0.0" "$NDK_PKG"
-          NDK_VER="${NDK_PKG#ndk;}"
-          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VER" >> "$GITHUB_ENV"
-          echo "ANDROID_NDK_HOME=$ANDROID_HOME/ndk/$NDK_VER" >> "$GITHUB_ENV"
+          echo "Usando sdkmanager: $SDKMANAGER"
+          echo "ANDROID_HOME=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "ANDROID_SDK_ROOT=$SDK_ROOT" >> "$GITHUB_ENV"
+          echo "$SDK_ROOT/platform-tools" >> "$GITHUB_PATH"
+          echo "$(dirname "$SDKMANAGER")" >> "$GITHUB_PATH"
+
+          yes | "$SDKMANAGER" --sdk_root="$SDK_ROOT" --licenses > /dev/null || true
+
+          EXISTING_NDK=$(ls -d "$SDK_ROOT"/ndk/27.* 2>/dev/null | sort -V | tail -n 1 || true)
+          if [ -n "$EXISTING_NDK" ]; then
+            echo "Reutilizando NDK existente: $EXISTING_NDK"
+            NDK_DIR="$EXISTING_NDK"
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-35" "build-tools;35.0.0"
+          else
+            NDK_PKG=$("$SDKMANAGER" --sdk_root="$SDK_ROOT" --list | grep -oE 'ndk;27\.[0-9]+\.[0-9]+' | sort -u -V | tail -n 1 || true)
+            if [ -z "$NDK_PKG" ]; then
+              echo "No se encontro ndk;27.x en sdkmanager"
+              exit 1
+            fi
+            echo "Instalando $NDK_PKG"
+            "$SDKMANAGER" --sdk_root="$SDK_ROOT" "platform-tools" "platforms;android-35" "build-tools;35.0.0" "$NDK_PKG"
+            NDK_DIR="$SDK_ROOT/ndk/${NDK_PKG#ndk;}"
+          fi
+          echo "NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
+          echo "NDK_DIR=$NDK_DIR"
 
       - name: Install frontend dependencies and build
         working-directory: frontend
