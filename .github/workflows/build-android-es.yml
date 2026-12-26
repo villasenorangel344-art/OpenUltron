@@ -66,6 +66,11 @@ jobs:
           echo "ANDROID_NDK_HOME=$NDK_DIR" >> "$GITHUB_ENV"
           echo "NDK_DIR=$NDK_DIR"
 
+      - name: Upgrade npm to 11.x
+        run: |
+          npm install -g npm@11
+          npm -v
+
       - name: Install frontend dependencies and build
         working-directory: frontend
         run: |
